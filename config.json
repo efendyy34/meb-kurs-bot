@@ -112,6 +112,24 @@
       "bildirim_kurslari": [
         "çalışanlar için hijyen eğitimi"
       ]
+    },
+    {
+      "il": "İstanbul",
+      "ilceler": [],
+      "kurs_adlari": [],
+      "anahtar": "cenaze hizmetleri",
+      "bildirim_kurslari": [
+        "cenaze hizmetleri"
+      ]
+    },
+    {
+      "il": "Kocaeli",
+      "ilceler": [],
+      "kurs_adlari": [],
+      "anahtar": "cenaze hizmetleri",
+      "bildirim_kurslari": [
+        "cenaze hizmetleri"
+      ]
     }
   ]
 }
