@@ -386,12 +386,26 @@ def fetch_watch(site, w):
     ilc = {fold(i) for i in w["ilceler"]}
     out = {}
     for q in queries:
-        for kno, row in search(site, {"il": w["il"], "ilce": "", "kurs_adi": q}).items():
-            if ilc and fold(row.get("İlçe", "")) not in ilc:
-                continue
-            if names and fold(row.get("Kurs Adı", "")) not in names:
-                continue
-            out[kno] = row
+        # MEB arama kutusu bazı kurs adlarında tam ifadeyi sonuçsuz bırakabiliyor.
+        # Havuz suyu takibinde daha geniş terimlerle tekrar ara; son filtre yine
+        # kurs adının ve seçili ilçelerin eşleşmesini zorunlu tutar.
+        fallback_queries = [q]
+        if not names and fold(q) == fold("havuz suyu operatörlüğü"):
+            fallback_queries.extend(["havuz suyu", "havuz"])
+        for search_term in fallback_queries:
+            matches = search(site, {"il": w["il"], "ilce": "", "kurs_adi": search_term})
+            matched_before = len(out)
+            for kno, row in matches.items():
+                if ilc and fold(row.get("İlçe", "")) not in ilc:
+                    continue
+                if names and fold(row.get("Kurs Adı", "")) not in names:
+                    continue
+                # Geniş aramanın ilgisiz havuz kurslarını getirmesini engelle.
+                if not names and fold(q) == fold("havuz suyu operatörlüğü") and fold(q) not in fold(row.get("Kurs Adı", "")):
+                    continue
+                out[kno] = row
+            if len(out) > matched_before:
+                break
     return out
 
 
