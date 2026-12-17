@@ -522,7 +522,9 @@ def main():
                 print("Döngü hatası:", e, file=sys.stderr)
             time.sleep(a.loop * 60)
     else:
-        check_once(cfg, a.notify_existing)
+        errors = check_once(cfg, a.notify_existing)
+        if errors:
+            raise SystemExit(f"{errors} izleme başarısız oldu; ayrıntılar yukarıdaki HATA satırlarında.")
 
 
 if __name__ == "__main__":
