@@ -241,14 +241,37 @@ class Site:
         self.s.headers["User-Agent"] = UA
         self.s.headers["Accept-Language"] = "tr-TR,tr;q=0.9"
 
+    def request(self, method, **kwargs):
+        """MEB sunucusu geç yanıt verdiğinde oturumu yenileyerek tekrar dene."""
+        last_error = None
+        for attempt in range(1, 5):
+            try:
+                r = self.s.request(method, URL, timeout=(20, 60), **kwargs)
+                r.raise_for_status()
+                return r
+            except requests.RequestException as exc:
+                last_error = exc
+                if attempt == 4:
+                    break
+                print(
+                    f"MEB bağlantısı başarısız ({method}, deneme {attempt}/4): {exc}. "
+                    f"{attempt * 4} saniye sonra yeniden denenecek.",
+                    file=sys.stderr,
+                )
+                # Zaman aşımından sonra bozulmuş/yarım kalmış bağlantıyı kullanma.
+                self.s.close()
+                self.s = requests.Session()
+                self.s.headers["User-Agent"] = UA
+                self.s.headers["Accept-Language"] = "tr-TR,tr;q=0.9"
+                time.sleep(attempt * 4)
+        raise RuntimeError(f"MEB sunucusundan 4 denemede yanıt alınamadı: {last_error}") from last_error
+
     def get(self):
-        r = self.s.get(URL, timeout=40)
-        r.raise_for_status()
+        r = self.request("GET")
         return BeautifulSoup(r.text, "html.parser")
 
     def post(self, payload):
-        r = self.s.post(URL, data=payload, timeout=60, headers={"Referer": URL})
-        r.raise_for_status()
+        r = self.request("POST", data=payload, headers={"Referer": URL})
         return BeautifulSoup(r.text, "html.parser")
 
 
