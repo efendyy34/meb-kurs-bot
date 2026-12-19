@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "3-59/10 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "bot_v2.py"
+      - "config.json"
+      - ".github/workflows/meb-takip.yml"
 
 permissions:
   contents: write
