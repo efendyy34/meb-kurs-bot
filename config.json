@@ -44,6 +44,15 @@
       "bildirim_kurslari": [
         "cenaze hizmetleri"
       ]
+    },
+    {
+      "il": "İstanbul",
+      "ilceler": [],
+      "kurs_adlari": [],
+      "anahtar": "tehlikeli ve çok tehlikeli işlerde termik santral kazan işletmeci",
+      "bildirim_kurslari": [
+        "tehlikeli ve çok tehlikeli işlerde termik santral kazan işletmeci"
+      ]
     }
   ]
 }
