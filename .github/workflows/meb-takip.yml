@@ -14,6 +14,7 @@ on:
 permissions:
   contents: write
 
+# Aynı workflow'un iki çalışması seen.json dosyasını aynı anda yazmasın.
 concurrency:
   group: meb-takip
   cancel-in-progress: false
@@ -24,6 +25,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
 
       - uses: actions/setup-python@v5
         with:
@@ -42,22 +47,67 @@ jobs:
       - name: Durumu kaydet
         if: always()
         run: |
+          set -e
           git config user.name "meb-bot"
           git config user.email "meb-bot@users.noreply.github.com"
+
           git add seen.json
           if git diff --cached --quiet; then
             echo "Durum değişmedi."
             exit 0
           fi
+
           git commit -m "durum güncellendi"
-          # GitHub geçici sunucu hatası (500) verirse tekrar dene
+
           for i in 1 2 3 4 5; do
-            if git push; then
+            if git push origin HEAD:main; then
+              echo "Durum başarıyla kaydedildi."
               exit 0
             fi
-            echo "Push başarısız (deneme $i/5), bekleyip tekrar deneniyor..."
-            sleep $((i * 8))
-            git pull --rebase || true
+
+            echo "Push başarısız (deneme $i/5). main güncelleniyor..."
+            git fetch origin main
+
+            if ! git rebase origin/main; then
+              # seen.json iki çalışma arasında değiştiyse kayıtları birleştir.
+              if git diff --name-only --diff-filter=U | grep -qx "seen.json"; then
+                python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          def read_stage(stage):
+              raw = subprocess.check_output(
+                  ["git", "show", f":{stage}:seen.json"], text=True
+              )
+              return json.loads(raw)
+
+          remote_state = read_stage(2)
+          local_state = read_stage(3)
+
+          # İzleme anahtarlarını ve her izlemenin kurs numaralarını koru.
+          for watch, local_courses in local_state.items():
+              if isinstance(local_courses, dict) and isinstance(remote_state.get(watch), dict):
+                  remote_state[watch].update(local_courses)
+              else:
+                  remote_state[watch] = local_courses
+
+          Path("seen.json").write_text(
+              json.dumps(remote_state, ensure_ascii=False, indent=1) + "\n",
+              encoding="utf-8",
+          )
+          PY
+                git add seen.json
+                GIT_EDITOR=true git rebase --continue
+              else
+                echo "seen.json dışındaki bir dosyada çakışma var; otomatik çözüm uygulanmadı."
+                git rebase --abort || true
+                exit 1
+              fi
+            fi
+
+            sleep $((i * 5))
           done
+
           echo "Durum 5 denemede de kaydedilemedi."
           exit 1
