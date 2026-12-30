@@ -81,14 +81,31 @@ def telegram_send(cfg, text):
     for chat in targets:
         try:
             for c in chunks:
-                r = requests.post(
-                    f"https://api.telegram.org/bot{cfg['telegram_token']}/sendMessage",
-                    data={"chat_id": chat, "text": c,
-                          "parse_mode": "HTML", "disable_web_page_preview": "true"},
-                    timeout=30,
-                )
-                if not r.ok:
-                    raise RuntimeError(f"Telegram hatası {r.status_code}: {r.text[:200]}")
+                last_error = None
+                for attempt in range(1, 5):
+                    try:
+                        r = requests.post(
+                            f"https://api.telegram.org/bot{cfg['telegram_token']}/sendMessage",
+                            data={"chat_id": chat, "text": c,
+                                  "parse_mode": "HTML", "disable_web_page_preview": "true"},
+                            timeout=(15, 30),
+                        )
+                        if not r.ok:
+                            raise RuntimeError(f"Telegram hatası {r.status_code}: {r.text[:200]}")
+                        last_error = None
+                        break
+                    except (requests.RequestException, RuntimeError) as exc:
+                        last_error = exc
+                        if attempt < 4:
+                            wait = attempt * 5
+                            print(
+                                f"Telegram gönderimi başarısız (deneme {attempt}/4): {exc}. "
+                                f"{wait} saniye sonra tekrar denenecek.",
+                                file=sys.stderr,
+                            )
+                            time.sleep(wait)
+                if last_error is not None:
+                    raise last_error
             delivered += 1
         except Exception as e:  # noqa: BLE001
             errors.append(f"{chat}: {e}")
